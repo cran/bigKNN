@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Resumable Streaming Jobs</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Resumable Streaming Jobs</h1>
+
+
+
+<p><code>bigKNN</code> includes checkpointed streaming APIs for exact
+jobs that are large enough, long enough, or operationally important
+enough that restarting from scratch would be painful. These jobs stream
+results into destination <code>big.matrix</code> objects and record
+their progress in an <code>.rds</code> checkpoint file that can be
+resumed later.</p>
+<p>This vignette covers:</p>
+<ul>
+<li>directed kNN graph streaming with
+<code>knn_graph_stream_bigmatrix()</code></li>
+<li>checkpointed radius streaming with
+<code>radius_stream_job_bigmatrix()</code></li>
+<li>resuming interrupted work with <code>resume_knn_job()</code></li>
+<li>what the destination and checkpoint contracts look like in
+practice</li>
+</ul>
+<div id="when-resumable-jobs-are-worth-using" class="section level1">
+<h1>When resumable jobs are worth using</h1>
+<p>Resumable jobs are especially useful when:</p>
+<ul>
+<li>the result is too large to keep comfortably in ordinary R
+objects</li>
+<li>the exact job may run long enough that interruptions are
+realistic</li>
+<li>you want durable progress on disk rather than all-or-nothing
+execution</li>
+<li>the destination should already live in a file-backed
+<code>big.matrix</code></li>
+</ul>
+<p>These APIs are about operational safety, not approximate computation.
+The results are still exact. The difference is that progress is streamed
+into destination matrices and checkpointed along the way.</p>
+</div>
+<div id="build-a-durable-working-directory" class="section level1">
+<h1>Build a Durable Working Directory</h1>
+<p>To make resume realistic, this vignette uses file-backed references
+and file-backed destinations. That mirrors the usual production setup,
+where the reference, destination stores, and checkpoint file all live in
+a stable working directory.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>scratch_dir <span class="ot">&lt;-</span> <span class="fu">file.path</span>(<span class="fu">tempdir</span>(), <span class="st">&quot;bigknn-resumable-jobs&quot;</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="fu">dir.create</span>(scratch_dir, <span class="at">recursive =</span> <span class="cn">TRUE</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span></code></pre></div>
+</div>
+<div id="checkpointed-graph-streaming-with-knn_graph_stream_bigmatrix" class="section level1">
+<h1>Checkpointed graph streaming with
+<code>knn_graph_stream_bigmatrix()</code></h1>
+<p>The graph streaming API writes a directed exact kNN graph. In other
+words, it streams the same edge set you would get from
+<code>knn_graph_bigmatrix(..., symmetrize = &quot;none&quot;)</code>.</p>
+<p>For a directed graph job, the destination size is known in
+advance:</p>
+<p><code>n_edge = n_ref * k</code></p>
+<p>Here is a small file-backed reference with four rows and one outgoing
+edge per row.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>graph_points <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="at">id =</span> <span class="fu">paste0</span>(<span class="st">&quot;g&quot;</span>, <span class="dv">1</span><span class="sc">:</span><span class="dv">4</span>),</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="at">x1 =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">5</span>, <span class="dv">6</span>),</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="at">x2 =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>)</span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>graph_ref <span class="ot">&lt;-</span> <span class="fu">filebacked.big.matrix</span>(</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  <span class="at">nrow =</span> <span class="fu">nrow</span>(graph_points),</span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>  <span class="at">ncol =</span> <span class="dv">2</span>,</span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>  <span class="at">type =</span> <span class="st">&quot;double&quot;</span>,</span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>  <span class="at">backingfile =</span> <span class="st">&quot;graph-ref.bin&quot;</span>,</span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a>  <span class="at">descriptorfile =</span> <span class="st">&quot;graph-ref.desc&quot;</span>,</span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a>  <span class="at">backingpath =</span> scratch_dir</span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a>)</span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a></span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a>graph_ref[,] <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(graph_points[<span class="fu">c</span>(<span class="st">&quot;x1&quot;</span>, <span class="st">&quot;x2&quot;</span>)])</span>
+<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a>graph_points</span>
+<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a><span class="co">#&gt;   id x1 x2</span></span>
+<span id="cb2-19"><a href="#cb2-19" tabindex="-1"></a><span class="co">#&gt; 1 g1  0  0</span></span>
+<span id="cb2-20"><a href="#cb2-20" tabindex="-1"></a><span class="co">#&gt; 2 g2  1  0</span></span>
+<span id="cb2-21"><a href="#cb2-21" tabindex="-1"></a><span class="co">#&gt; 3 g3  5  0</span></span>
+<span id="cb2-22"><a href="#cb2-22" tabindex="-1"></a><span class="co">#&gt; 4 g4  6  0</span></span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>k <span class="ot">&lt;-</span> <span class="dv">1</span><span class="dt">L</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>n_edge <span class="ot">&lt;-</span> <span class="fu">nrow</span>(graph_ref) <span class="sc">*</span> k</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>graph_from <span class="ot">&lt;-</span> <span class="fu">filebacked.big.matrix</span>(</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>  <span class="at">nrow =</span> n_edge,</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>  <span class="at">ncol =</span> <span class="dv">1</span>,</span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>  <span class="at">type =</span> <span class="st">&quot;integer&quot;</span>,</span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>  <span class="at">backingfile =</span> <span class="st">&quot;graph-from.bin&quot;</span>,</span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>  <span class="at">descriptorfile =</span> <span class="st">&quot;graph-from.desc&quot;</span>,</span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>  <span class="at">backingpath =</span> scratch_dir</span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a>)</span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a></span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a>graph_to <span class="ot">&lt;-</span> <span class="fu">filebacked.big.matrix</span>(</span>
+<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a>  <span class="at">nrow =</span> n_edge,</span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a>  <span class="at">ncol =</span> <span class="dv">1</span>,</span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a>  <span class="at">type =</span> <span class="st">&quot;integer&quot;</span>,</span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a>  <span class="at">backingfile =</span> <span class="st">&quot;graph-to.bin&quot;</span>,</span>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a>  <span class="at">descriptorfile =</span> <span class="st">&quot;graph-to.desc&quot;</span>,</span>
+<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a>  <span class="at">backingpath =</span> scratch_dir</span>
+<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a>)</span>
+<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a></span>
+<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a>graph_value <span class="ot">&lt;-</span> <span class="fu">filebacked.big.matrix</span>(</span>
+<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a>  <span class="at">nrow =</span> n_edge,</span>
+<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a>  <span class="at">ncol =</span> <span class="dv">1</span>,</span>
+<span id="cb3-25"><a href="#cb3-25" tabindex="-1"></a>  <span class="at">type =</span> <span class="st">&quot;double&quot;</span>,</span>
+<span id="cb3-26"><a href="#cb3-26" tabindex="-1"></a>  <span class="at">backingfile =</span> <span class="st">&quot;graph-value.bin&quot;</span>,</span>
+<span id="cb3-27"><a href="#cb3-27" tabindex="-1"></a>  <span class="at">descriptorfile =</span> <span class="st">&quot;graph-value.desc&quot;</span>,</span>
+<span id="cb3-28"><a href="#cb3-28" tabindex="-1"></a>  <span class="at">backingpath =</span> scratch_dir</span>
+<span id="cb3-29"><a href="#cb3-29" tabindex="-1"></a>)</span>
+<span id="cb3-30"><a href="#cb3-30" tabindex="-1"></a></span>
+<span id="cb3-31"><a href="#cb3-31" tabindex="-1"></a>graph_checkpoint <span class="ot">&lt;-</span> <span class="fu">file.path</span>(scratch_dir, <span class="st">&quot;graph-job.rds&quot;</span>)</span>
+<span id="cb3-32"><a href="#cb3-32" tabindex="-1"></a></span>
+<span id="cb3-33"><a href="#cb3-33" tabindex="-1"></a>graph_job <span class="ot">&lt;-</span> <span class="fu">knn_graph_stream_bigmatrix</span>(</span>
+<span id="cb3-34"><a href="#cb3-34" tabindex="-1"></a>  graph_ref,</span>
+<span id="cb3-35"><a href="#cb3-35" tabindex="-1"></a>  <span class="at">k =</span> k,</span>
+<span id="cb3-36"><a href="#cb3-36" tabindex="-1"></a>  <span class="at">xpFrom =</span> graph_from,</span>
+<span id="cb3-37"><a href="#cb3-37" tabindex="-1"></a>  <span class="at">xpTo =</span> graph_to,</span>
+<span id="cb3-38"><a href="#cb3-38" tabindex="-1"></a>  <span class="at">xpValue =</span> graph_value,</span>
+<span id="cb3-39"><a href="#cb3-39" tabindex="-1"></a>  <span class="at">checkpoint_path =</span> graph_checkpoint</span>
+<span id="cb3-40"><a href="#cb3-40" tabindex="-1"></a>)</span>
+<span id="cb3-41"><a href="#cb3-41" tabindex="-1"></a></span>
+<span id="cb3-42"><a href="#cb3-42" tabindex="-1"></a><span class="fu">job_summary</span>(graph_job)</span>
+<span id="cb3-43"><a href="#cb3-43" tabindex="-1"></a><span class="co">#&gt;      status    metric queries edges    checkpoint</span></span>
+<span id="cb3-44"><a href="#cb3-44" tabindex="-1"></a><span class="co">#&gt; 1 completed euclidean       4     4 graph-job.rds</span></span>
+<span id="cb3-45"><a href="#cb3-45" tabindex="-1"></a><span class="fu">read_graph_store</span>(graph_from, graph_to, graph_value)</span>
+<span id="cb3-46"><a href="#cb3-46" tabindex="-1"></a><span class="co">#&gt;   from to value</span></span>
+<span id="cb3-47"><a href="#cb3-47" tabindex="-1"></a><span class="co">#&gt; 1    1  2     1</span></span>
+<span id="cb3-48"><a href="#cb3-48" tabindex="-1"></a><span class="co">#&gt; 2    2  1     1</span></span>
+<span id="cb3-49"><a href="#cb3-49" tabindex="-1"></a><span class="co">#&gt; 3    3  4     1</span></span>
+<span id="cb3-50"><a href="#cb3-50" tabindex="-1"></a><span class="co">#&gt; 4    4  3     1</span></span></code></pre></div>
+<p>Because the output is written directly to the destination matrices,
+the returned job object is mostly a status record. The actual graph data
+lives in <code>graph_from</code>, <code>graph_to</code>, and
+<code>graph_value</code>.</p>
+</div>
+<div id="checkpointed-radius-streaming-with-radius_stream_job_bigmatrix" class="section level1">
+<h1>Checkpointed radius streaming with
+<code>radius_stream_job_bigmatrix()</code></h1>
+<p>Radius output is more complicated because the total number of matches
+is not known from <code>k</code> alone. In practice, the easiest pattern
+is:</p>
+<ol style="list-style-type: decimal">
+<li>run <code>count_within_radius_bigmatrix()</code> to size the
+destinations</li>
+<li>allocate file-backed stores of the right length</li>
+<li>run <code>radius_stream_job_bigmatrix()</code></li>
+</ol>
+<p>The resumable radius job itself still has an internal count phase, so
+its checkpoint knows the per-query counts and can rebuild the offset
+vector during resume.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>radius_points <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="at">id =</span> <span class="fu">paste0</span>(<span class="st">&quot;r&quot;</span>, <span class="dv">1</span><span class="sc">:</span><span class="dv">4</span>),</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>  <span class="at">x1 =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>),</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  <span class="at">x2 =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>)</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>radius_ref <span class="ot">&lt;-</span> <span class="fu">filebacked.big.matrix</span>(</span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>  <span class="at">nrow =</span> <span class="fu">nrow</span>(radius_points),</span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a>  <span class="at">ncol =</span> <span class="dv">2</span>,</span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>  <span class="at">type =</span> <span class="st">&quot;double&quot;</span>,</span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a>  <span class="at">backingfile =</span> <span class="st">&quot;radius-ref.bin&quot;</span>,</span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>  <span class="at">descriptorfile =</span> <span class="st">&quot;radius-ref.desc&quot;</span>,</span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a>  <span class="at">backingpath =</span> scratch_dir</span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a>)</span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a></span>
+<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a>radius_ref[,] <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(radius_points[<span class="fu">c</span>(<span class="st">&quot;x1&quot;</span>, <span class="st">&quot;x2&quot;</span>)])</span>
+<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a>radius_points</span>
+<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a><span class="co">#&gt;   id x1 x2</span></span>
+<span id="cb4-19"><a href="#cb4-19" tabindex="-1"></a><span class="co">#&gt; 1 r1  1  0</span></span>
+<span id="cb4-20"><a href="#cb4-20" tabindex="-1"></a><span class="co">#&gt; 2 r2  0  1</span></span>
+<span id="cb4-21"><a href="#cb4-21" tabindex="-1"></a><span class="co">#&gt; 3 r3  1  1</span></span>
+<span id="cb4-22"><a href="#cb4-22" tabindex="-1"></a><span class="co">#&gt; 4 r4  2  1</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>radius_counts <span class="ot">&lt;-</span> <span class="fu">count_within_radius_bigmatrix</span>(radius_ref, <span class="at">radius =</span> <span class="fl">1.1</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>total_matches <span class="ot">&lt;-</span> <span class="fu">sum</span>(radius_counts)</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>radius_index <span class="ot">&lt;-</span> <span class="fu">filebacked.big.matrix</span>(</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>  <span class="at">nrow =</span> total_matches,</span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>  <span class="at">ncol =</span> <span class="dv">1</span>,</span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a>  <span class="at">type =</span> <span class="st">&quot;integer&quot;</span>,</span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a>  <span class="at">backingfile =</span> <span class="st">&quot;radius-index.bin&quot;</span>,</span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a>  <span class="at">descriptorfile =</span> <span class="st">&quot;radius-index.desc&quot;</span>,</span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a>  <span class="at">backingpath =</span> scratch_dir</span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a>)</span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a></span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a>radius_distance <span class="ot">&lt;-</span> <span class="fu">filebacked.big.matrix</span>(</span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a>  <span class="at">nrow =</span> total_matches,</span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a>  <span class="at">ncol =</span> <span class="dv">1</span>,</span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a>  <span class="at">type =</span> <span class="st">&quot;double&quot;</span>,</span>
+<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a>  <span class="at">backingfile =</span> <span class="st">&quot;radius-distance.bin&quot;</span>,</span>
+<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a>  <span class="at">descriptorfile =</span> <span class="st">&quot;radius-distance.desc&quot;</span>,</span>
+<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a>  <span class="at">backingpath =</span> scratch_dir</span>
+<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a>)</span>
+<span id="cb5-21"><a href="#cb5-21" tabindex="-1"></a></span>
+<span id="cb5-22"><a href="#cb5-22" tabindex="-1"></a>radius_offset <span class="ot">&lt;-</span> <span class="fu">filebacked.big.matrix</span>(</span>
+<span id="cb5-23"><a href="#cb5-23" tabindex="-1"></a>  <span class="at">nrow =</span> <span class="fu">length</span>(radius_counts) <span class="sc">+</span> <span class="dv">1</span><span class="dt">L</span>,</span>
+<span id="cb5-24"><a href="#cb5-24" tabindex="-1"></a>  <span class="at">ncol =</span> <span class="dv">1</span>,</span>
+<span id="cb5-25"><a href="#cb5-25" tabindex="-1"></a>  <span class="at">type =</span> <span class="st">&quot;double&quot;</span>,</span>
+<span id="cb5-26"><a href="#cb5-26" tabindex="-1"></a>  <span class="at">backingfile =</span> <span class="st">&quot;radius-offset.bin&quot;</span>,</span>
+<span id="cb5-27"><a href="#cb5-27" tabindex="-1"></a>  <span class="at">descriptorfile =</span> <span class="st">&quot;radius-offset.desc&quot;</span>,</span>
+<span id="cb5-28"><a href="#cb5-28" tabindex="-1"></a>  <span class="at">backingpath =</span> scratch_dir</span>
+<span id="cb5-29"><a href="#cb5-29" tabindex="-1"></a>)</span>
+<span id="cb5-30"><a href="#cb5-30" tabindex="-1"></a></span>
+<span id="cb5-31"><a href="#cb5-31" tabindex="-1"></a>radius_checkpoint <span class="ot">&lt;-</span> <span class="fu">file.path</span>(scratch_dir, <span class="st">&quot;radius-job.rds&quot;</span>)</span>
+<span id="cb5-32"><a href="#cb5-32" tabindex="-1"></a></span>
+<span id="cb5-33"><a href="#cb5-33" tabindex="-1"></a>radius_job <span class="ot">&lt;-</span> <span class="fu">radius_stream_job_bigmatrix</span>(</span>
+<span id="cb5-34"><a href="#cb5-34" tabindex="-1"></a>  radius_ref,</span>
+<span id="cb5-35"><a href="#cb5-35" tabindex="-1"></a>  <span class="at">xpIndex =</span> radius_index,</span>
+<span id="cb5-36"><a href="#cb5-36" tabindex="-1"></a>  <span class="at">xpDistance =</span> radius_distance,</span>
+<span id="cb5-37"><a href="#cb5-37" tabindex="-1"></a>  <span class="at">xpOffset =</span> radius_offset,</span>
+<span id="cb5-38"><a href="#cb5-38" tabindex="-1"></a>  <span class="at">radius =</span> <span class="fl">1.1</span>,</span>
+<span id="cb5-39"><a href="#cb5-39" tabindex="-1"></a>  <span class="at">checkpoint_path =</span> radius_checkpoint</span>
+<span id="cb5-40"><a href="#cb5-40" tabindex="-1"></a>)</span>
+<span id="cb5-41"><a href="#cb5-41" tabindex="-1"></a></span>
+<span id="cb5-42"><a href="#cb5-42" tabindex="-1"></a>radius_counts</span>
+<span id="cb5-43"><a href="#cb5-43" tabindex="-1"></a><span class="co">#&gt; [1] 1 1 3 1</span></span>
+<span id="cb5-44"><a href="#cb5-44" tabindex="-1"></a><span class="fu">job_summary</span>(radius_job)</span>
+<span id="cb5-45"><a href="#cb5-45" tabindex="-1"></a><span class="co">#&gt;      status    metric queries edges     checkpoint</span></span>
+<span id="cb5-46"><a href="#cb5-46" tabindex="-1"></a><span class="co">#&gt; 1 completed euclidean       4     6 radius-job.rds</span></span>
+<span id="cb5-47"><a href="#cb5-47" tabindex="-1"></a><span class="fu">as.integer</span>(<span class="fu">as.vector</span>(bigmemory<span class="sc">::</span><span class="fu">as.matrix</span>(radius_offset)))</span>
+<span id="cb5-48"><a href="#cb5-48" tabindex="-1"></a><span class="co">#&gt; [1] 1 2 3 6 7</span></span>
+<span id="cb5-49"><a href="#cb5-49" tabindex="-1"></a><span class="fu">read_radius_store</span>(radius_index, radius_distance, radius_offset, radius_points<span class="sc">$</span>id)</span>
+<span id="cb5-50"><a href="#cb5-50" tabindex="-1"></a><span class="co">#&gt;   query neighbor distance</span></span>
+<span id="cb5-51"><a href="#cb5-51" tabindex="-1"></a><span class="co">#&gt; 1    r1        3        1</span></span>
+<span id="cb5-52"><a href="#cb5-52" tabindex="-1"></a><span class="co">#&gt; 2    r2        3        1</span></span>
+<span id="cb5-53"><a href="#cb5-53" tabindex="-1"></a><span class="co">#&gt; 3    r3        1        1</span></span>
+<span id="cb5-54"><a href="#cb5-54" tabindex="-1"></a><span class="co">#&gt; 4    r3        2        1</span></span>
+<span id="cb5-55"><a href="#cb5-55" tabindex="-1"></a><span class="co">#&gt; 5    r3        4        1</span></span>
+<span id="cb5-56"><a href="#cb5-56" tabindex="-1"></a><span class="co">#&gt; 6    r4        3        1</span></span></code></pre></div>
+<p>The flattened <code>index</code> and <code>distance</code> vectors
+are interpreted through <code>xpOffset</code>. For query <code>i</code>,
+the relevant slice runs from <code>offset[i]</code> to
+<code>offset[i + 1] - 1</code>.</p>
+</div>
+<div id="restarting-work-with-resume_knn_job" class="section level1">
+<h1>Restarting work with <code>resume_knn_job()</code></h1>
+<p>In a real interruption, the checkpoint would already be left in a
+partially completed state by the interrupted session. Inside a vignette
+build we obviously cannot crash the R process on purpose, so the next
+chunks mimic that situation by rewinding the checkpoint and clearing
+only the unfinished part of the output.</p>
+<div id="graph-job-resume" class="section level2">
+<h2>Graph Job Resume</h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>graph_expected <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>  <span class="fu">knn_graph_bigmatrix</span>(graph_ref, <span class="at">k =</span> <span class="dv">1</span>, <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span>, <span class="at">symmetrize =</span> <span class="st">&quot;none&quot;</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>)</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="fu">attr</span>(graph_expected, <span class="st">&quot;bigknn_graph&quot;</span>) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>graph_spec <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(graph_checkpoint)</span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a>graph_spec<span class="sc">$</span>status <span class="ot">&lt;-</span> <span class="st">&quot;running&quot;</span></span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a>graph_spec<span class="sc">$</span>next_row <span class="ot">&lt;-</span> <span class="dv">3</span><span class="dt">L</span></span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a>graph_spec<span class="sc">$</span>next_edge <span class="ot">&lt;-</span> <span class="dv">3</span><span class="dt">L</span></span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="fu">saveRDS</span>(graph_spec, graph_checkpoint)</span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a></span>
+<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a>graph_from[, <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="dv">0</span><span class="dt">L</span></span>
+<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a>graph_to[, <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="dv">0</span><span class="dt">L</span></span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a>graph_value[, <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a>graph_from[<span class="dv">1</span><span class="sc">:</span><span class="dv">2</span>, <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(graph_expected<span class="sc">$</span>from[<span class="dv">1</span><span class="sc">:</span><span class="dv">2</span>])</span>
+<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a>graph_to[<span class="dv">1</span><span class="sc">:</span><span class="dv">2</span>, <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(graph_expected<span class="sc">$</span>to[<span class="dv">1</span><span class="sc">:</span><span class="dv">2</span>])</span>
+<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a>graph_value[<span class="dv">1</span><span class="sc">:</span><span class="dv">2</span>, <span class="dv">1</span>] <span class="ot">&lt;-</span> graph_expected<span class="sc">$</span>distance[<span class="dv">1</span><span class="sc">:</span><span class="dv">2</span>]</span>
+<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a></span>
+<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a>resumed_graph_job <span class="ot">&lt;-</span> <span class="fu">resume_knn_job</span>(graph_checkpoint)</span>
+<span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a></span>
+<span id="cb6-21"><a href="#cb6-21" tabindex="-1"></a><span class="fu">job_summary</span>(resumed_graph_job)</span>
+<span id="cb6-22"><a href="#cb6-22" tabindex="-1"></a><span class="co">#&gt;      status    metric queries edges    checkpoint</span></span>
+<span id="cb6-23"><a href="#cb6-23" tabindex="-1"></a><span class="co">#&gt; 1 completed euclidean       4     4 graph-job.rds</span></span>
+<span id="cb6-24"><a href="#cb6-24" tabindex="-1"></a><span class="fu">read_graph_store</span>(graph_from, graph_to, graph_value)</span>
+<span id="cb6-25"><a href="#cb6-25" tabindex="-1"></a><span class="co">#&gt;   from to value</span></span>
+<span id="cb6-26"><a href="#cb6-26" tabindex="-1"></a><span class="co">#&gt; 1    1  2     1</span></span>
+<span id="cb6-27"><a href="#cb6-27" tabindex="-1"></a><span class="co">#&gt; 2    2  1     1</span></span>
+<span id="cb6-28"><a href="#cb6-28" tabindex="-1"></a><span class="co">#&gt; 3    3  4     1</span></span>
+<span id="cb6-29"><a href="#cb6-29" tabindex="-1"></a><span class="co">#&gt; 4    4  3     1</span></span></code></pre></div>
+<p>The resumed job finishes the remaining rows and rewrites the missing
+tail of the streamed edge list.</p>
+</div>
+<div id="radius-job-resume" class="section level2">
+<h2>Radius Job Resume</h2>
+<p>Radius jobs checkpoint both the current phase and the next row
+cursor. Here we simulate a restart after the count phase has already
+completed but the collect phase stopped partway through.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>radius_expected <span class="ot">&lt;-</span> <span class="fu">radius_bigmatrix</span>(radius_ref, <span class="at">radius =</span> <span class="fl">1.1</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>radius_spec <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(radius_checkpoint)</span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>radius_spec<span class="sc">$</span>status <span class="ot">&lt;-</span> <span class="st">&quot;running&quot;</span></span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>radius_spec<span class="sc">$</span>phase <span class="ot">&lt;-</span> <span class="st">&quot;collect&quot;</span></span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a>radius_spec<span class="sc">$</span>next_row <span class="ot">&lt;-</span> <span class="dv">3</span><span class="dt">L</span></span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="fu">saveRDS</span>(radius_spec, radius_checkpoint)</span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a>radius_index[, <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="dv">0</span><span class="dt">L</span></span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a>radius_distance[, <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a>radius_offset[, <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="dv">0</span></span>
+<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a></span>
+<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a>prefix_end <span class="ot">&lt;-</span> radius_expected<span class="sc">$</span>offset[<span class="dv">3</span><span class="dt">L</span>] <span class="sc">-</span> <span class="dv">1</span><span class="dt">L</span></span>
+<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a>radius_index[<span class="fu">seq_len</span>(prefix_end), <span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(radius_expected<span class="sc">$</span>index[<span class="fu">seq_len</span>(prefix_end)])</span>
+<span id="cb7-15"><a href="#cb7-15" tabindex="-1"></a>radius_distance[<span class="fu">seq_len</span>(prefix_end), <span class="dv">1</span>] <span class="ot">&lt;-</span> radius_expected<span class="sc">$</span>distance[<span class="fu">seq_len</span>(prefix_end)]</span>
+<span id="cb7-16"><a href="#cb7-16" tabindex="-1"></a></span>
+<span id="cb7-17"><a href="#cb7-17" tabindex="-1"></a>resumed_radius_job <span class="ot">&lt;-</span> <span class="fu">resume_knn_job</span>(radius_checkpoint)</span>
+<span id="cb7-18"><a href="#cb7-18" tabindex="-1"></a></span>
+<span id="cb7-19"><a href="#cb7-19" tabindex="-1"></a><span class="fu">job_summary</span>(resumed_radius_job)</span>
+<span id="cb7-20"><a href="#cb7-20" tabindex="-1"></a><span class="co">#&gt;      status    metric queries edges     checkpoint</span></span>
+<span id="cb7-21"><a href="#cb7-21" tabindex="-1"></a><span class="co">#&gt; 1 completed euclidean       4     6 radius-job.rds</span></span>
+<span id="cb7-22"><a href="#cb7-22" tabindex="-1"></a><span class="fu">as.integer</span>(<span class="fu">as.vector</span>(bigmemory<span class="sc">::</span><span class="fu">as.matrix</span>(radius_offset)))</span>
+<span id="cb7-23"><a href="#cb7-23" tabindex="-1"></a><span class="co">#&gt; [1] 1 2 3 6 7</span></span>
+<span id="cb7-24"><a href="#cb7-24" tabindex="-1"></a><span class="fu">read_radius_store</span>(radius_index, radius_distance, radius_offset, radius_points<span class="sc">$</span>id)</span>
+<span id="cb7-25"><a href="#cb7-25" tabindex="-1"></a><span class="co">#&gt;   query neighbor distance</span></span>
+<span id="cb7-26"><a href="#cb7-26" tabindex="-1"></a><span class="co">#&gt; 1    r1        3        1</span></span>
+<span id="cb7-27"><a href="#cb7-27" tabindex="-1"></a><span class="co">#&gt; 2    r2        3        1</span></span>
+<span id="cb7-28"><a href="#cb7-28" tabindex="-1"></a><span class="co">#&gt; 3    r3        1        1</span></span>
+<span id="cb7-29"><a href="#cb7-29" tabindex="-1"></a><span class="co">#&gt; 4    r3        2        1</span></span>
+<span id="cb7-30"><a href="#cb7-30" tabindex="-1"></a><span class="co">#&gt; 5    r3        4        1</span></span>
+<span id="cb7-31"><a href="#cb7-31" tabindex="-1"></a><span class="co">#&gt; 6    r4        3        1</span></span></code></pre></div>
+<p>Notice that the offset vector is restored as part of the resumed run.
+That is why the radius checkpoint tracks both the phase and the
+per-query counts.</p>
+</div>
+</div>
+<div id="destination-matrix-sizing-and-storage-types" class="section level1">
+<h1>Destination matrix sizing and storage types</h1>
+<p>The destination contracts are strict, and it helps to keep them
+explicit:</p>
+<ul>
+<li>For <code>knn_graph_stream_bigmatrix()</code>, <code>xpFrom</code>
+and <code>xpTo</code> must be writable single-column
+<code>big.matrix</code> objects with <code>n_ref * k</code> rows.</li>
+<li>For graph jobs, <code>xpValue</code> is optional, but when supplied
+it must be a writable single-column double-backed
+<code>big.matrix</code>.</li>
+<li>For <code>radius_stream_job_bigmatrix()</code>, <code>xpIndex</code>
+must be writable, single column, and long enough for the flattened match
+vector.</li>
+<li>For radius jobs, <code>xpDistance</code> must be double-backed when
+supplied.</li>
+<li>For radius jobs, <code>xpOffset</code> must be single-column and
+have <code>n_query + 1</code> rows.</li>
+</ul>
+<p>In practice, file-backed destinations are often the most natural
+choice because they match the persistence model of checkpointed
+jobs.</p>
+</div>
+<div id="what-checkpoint-files-contain" class="section level1">
+<h1>What checkpoint files contain</h1>
+<p>Checkpoint files are ordinary <code>.rds</code> files, but they are
+not meant to be edited in normal use. At a high level they store:</p>
+<ul>
+<li>prepared-reference metadata</li>
+<li>query metadata</li>
+<li>descriptors for the destination matrices</li>
+<li>the current phase and row cursor</li>
+<li>enough state to finish the remaining work</li>
+</ul>
+<p>Here are the most informative scalar fields for the graph and radius
+checkpoints created above:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>graph_spec <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(graph_checkpoint)</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>radius_spec <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(radius_checkpoint)</span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a><span class="fu">checkpoint_summary</span>(graph_spec, <span class="fu">c</span>(<span class="st">&quot;type&quot;</span>, <span class="st">&quot;status&quot;</span>, <span class="st">&quot;k&quot;</span>, <span class="st">&quot;next_row&quot;</span>, <span class="st">&quot;next_edge&quot;</span>))</span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a><span class="co">#&gt;       field            value</span></span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a><span class="co">#&gt; 1      type knn_graph_stream</span></span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a><span class="co">#&gt; 2    status        completed</span></span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a><span class="co">#&gt; 3         k                1</span></span>
+<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a><span class="co">#&gt; 4  next_row                5</span></span>
+<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a><span class="co">#&gt; 5 next_edge                5</span></span>
+<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a><span class="fu">checkpoint_summary</span>(radius_spec, <span class="fu">c</span>(<span class="st">&quot;type&quot;</span>, <span class="st">&quot;status&quot;</span>, <span class="st">&quot;phase&quot;</span>, <span class="st">&quot;next_row&quot;</span>, <span class="st">&quot;total_matches&quot;</span>))</span>
+<span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a><span class="co">#&gt;           field         value</span></span>
+<span id="cb8-13"><a href="#cb8-13" tabindex="-1"></a><span class="co">#&gt; 1          type radius_stream</span></span>
+<span id="cb8-14"><a href="#cb8-14" tabindex="-1"></a><span class="co">#&gt; 2        status     completed</span></span>
+<span id="cb8-15"><a href="#cb8-15" tabindex="-1"></a><span class="co">#&gt; 3         phase       collect</span></span>
+<span id="cb8-16"><a href="#cb8-16" tabindex="-1"></a><span class="co">#&gt; 4      next_row             5</span></span>
+<span id="cb8-17"><a href="#cb8-17" tabindex="-1"></a><span class="co">#&gt; 5 total_matches             6</span></span></code></pre></div>
+<p>The non-scalar fields in those checkpoint objects hold the serialized
+prepared reference, query description, and destination descriptors
+needed for resume.</p>
+</div>
+<div id="failure-recovery-and-restart-patterns" class="section level1">
+<h1>Failure recovery and restart patterns</h1>
+<p>A few practical patterns make checkpointed workflows more
+reliable:</p>
+<ul>
+<li>Keep the checkpoint file, the reference backing files, and the
+destination backing files together inside a stable workflow
+directory.</li>
+<li>After an interruption, call <code>resume_knn_job()</code> with the
+same checkpoint path rather than starting from scratch.</li>
+<li>If a checkpoint already shows <code>status = &quot;completed&quot;</code>,
+calling <code>resume_knn_job()</code> again simply returns a completed
+job object.</li>
+<li>If the backing files for the reference or destinations are missing,
+resume cannot reattach the descriptors and the job cannot continue.</li>
+</ul>
+<p>The key idea is that the checkpoint is only one part of the state.
+The backing files for the referenced <code>big.matrix</code> objects
+matter just as much.</p>
+</div>
+<div id="operational-tips-for-long-running-jobs" class="section level1">
+<h1>Operational tips for long-running jobs</h1>
+<ul>
+<li>Pair resumable jobs with <code>knn_plan_bigmatrix()</code> when you
+want a repeatable block-size and thread policy across runs.</li>
+<li>Prefer file-backed destinations for long jobs, especially when the
+outputs are large enough that you would not want to recompute them.</li>
+<li>Put checkpoint files in a predictable location so restart logic can
+find them easily.</li>
+<li>Use graph streaming when the directed edge list is the real output,
+and use radius streaming when you want flattened match vectors plus
+offsets.</li>
+<li>Treat checkpoint files as internal state. Reading them for
+diagnostics is fine; hand-editing them should be reserved for controlled
+recovery scenarios like the simulated example in this vignette.</li>
+</ul>
+<p>Used this way, resumable jobs give <code>bigKNN</code> a more
+production-friendly exact workflow: results are streamed to durable
+storage, progress survives interruptions, and recovery is a normal part
+of the API instead of an external hack.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

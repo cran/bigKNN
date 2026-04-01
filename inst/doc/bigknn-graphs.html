@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Exact Graph Construction from big.matrix Data</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Exact Graph Construction from big.matrix
+Data</h1>
+
+
+
+<p><code>bigKNN</code> can build exact neighbour graphs directly from
+<code>bigmemory::big.matrix</code> references. These graph builders are
+useful when the exact neighbourhood structure is the real output you
+care about, not only the raw search result.</p>
+<p>Typical uses include:</p>
+<ul>
+<li>clustering and community discovery</li>
+<li>manifold learning and neighborhood-preserving embeddings</li>
+<li>graph-based preprocessing for downstream models</li>
+<li>exact ground truth for evaluating approximate graph builders</li>
+</ul>
+<p>This vignette introduces the graph families available in
+<code>bigKNN</code>, the symmetrization rules they use, and the output
+formats that make them easy to inspect or hand off downstream.</p>
+<div id="build-a-small-reference-set" class="section level1">
+<h1>Build a Small Reference Set</h1>
+<p>We will work with six points arranged as two well-separated local
+groups. That geometry keeps the graph outputs easy to read while still
+showing meaningful differences between directed, mutual,
+shared-nearest-neighbour, and radius graphs.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>reference_points <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>  <span class="at">id =</span> <span class="fu">paste0</span>(<span class="st">&quot;p&quot;</span>, <span class="dv">1</span><span class="sc">:</span><span class="dv">6</span>),</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>  <span class="at">x1 =</span> <span class="fu">c</span>(<span class="fl">0.0</span>, <span class="fl">0.3</span>, <span class="fl">1.2</span>, <span class="fl">4.0</span>, <span class="fl">4.3</span>, <span class="fl">5.2</span>),</span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>  <span class="at">x2 =</span> <span class="fu">c</span>(<span class="fl">0.0</span>, <span class="fl">0.0</span>, <span class="fl">0.0</span>, <span class="fl">4.0</span>, <span class="fl">4.1</span>, <span class="fl">4.0</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>)</span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>reference <span class="ot">&lt;-</span> <span class="fu">as.big.matrix</span>(<span class="fu">as.matrix</span>(reference_points[<span class="fu">c</span>(<span class="st">&quot;x1&quot;</span>, <span class="st">&quot;x2&quot;</span>)]))</span>
+<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a>reference_points</span>
+<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a><span class="co">#&gt;   id  x1  x2</span></span>
+<span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a><span class="co">#&gt; 1 p1 0.0 0.0</span></span>
+<span id="cb1-12"><a href="#cb1-12" tabindex="-1"></a><span class="co">#&gt; 2 p2 0.3 0.0</span></span>
+<span id="cb1-13"><a href="#cb1-13" tabindex="-1"></a><span class="co">#&gt; 3 p3 1.2 0.0</span></span>
+<span id="cb1-14"><a href="#cb1-14" tabindex="-1"></a><span class="co">#&gt; 4 p4 4.0 4.0</span></span>
+<span id="cb1-15"><a href="#cb1-15" tabindex="-1"></a><span class="co">#&gt; 5 p5 4.3 4.1</span></span>
+<span id="cb1-16"><a href="#cb1-16" tabindex="-1"></a><span class="co">#&gt; 6 p6 5.2 4.0</span></span></code></pre></div>
+<p>The returned graph objects always refer to rows of the reference
+matrix. In other words, vertices <code>1:6</code> correspond to
+<code>p1:p6</code>.</p>
+</div>
+<div id="directed-k-nn-graphs-with-knn_graph_bigmatrix" class="section level1">
+<h1>Directed <code>k</code>-NN graphs with
+<code>knn_graph_bigmatrix()</code></h1>
+<p>A directed <code>k</code>-nearest-neighbour graph stores one outgoing
+edge per retained neighbour for every row. With
+<code>include_distance = TRUE</code>, each edge value is the exact
+distance between the source row and the neighbour row.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>directed_knn <span class="ot">&lt;-</span> <span class="fu">knn_graph_bigmatrix</span>(</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  reference,</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="at">k =</span> <span class="dv">1</span>,</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span>,</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>  <span class="at">symmetrize =</span> <span class="st">&quot;none&quot;</span></span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>)</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="fu">clean_graph</span>(directed_knn)</span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="co">#&gt;   from to  distance</span></span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt; 1    1  2 0.3000000</span></span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#&gt; 2    2  1 0.3000000</span></span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co">#&gt; 3    3  2 0.9000000</span></span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt; 4    4  5 0.3162278</span></span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt; 5    5  4 0.3162278</span></span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt; 6    6  5 0.9055385</span></span></code></pre></div>
+<p>Here:</p>
+<ul>
+<li><code>from</code> is the source row</li>
+<li><code>to</code> is the chosen neighbour row</li>
+<li><code>distance</code> is the exact Euclidean distance</li>
+</ul>
+<p>This is the most literal graph form: every query row keeps its own
+directed outgoing edges. If one row points to another but not vice
+versa, both facts are visible.</p>
+</div>
+<div id="mutual-k-nn-graphs-with-mutual_knn_graph_bigmatrix" class="section level1">
+<h1>Mutual <code>k</code>-NN graphs with
+<code>mutual_knn_graph_bigmatrix()</code></h1>
+<p>Mutual <code>k</code>-NN graphs keep only reciprocal neighbour
+relationships. They are often sparser and more conservative than
+directed <code>k</code>-NN graphs, because one-sided edges are
+dropped.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>mutual_knn <span class="ot">&lt;-</span> <span class="fu">mutual_knn_graph_bigmatrix</span>(</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  reference,</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  <span class="at">k =</span> <span class="dv">1</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span></span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>)</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="fu">clean_graph</span>(mutual_knn)</span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="co">#&gt;   from to  distance</span></span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co">#&gt; 1    1  2 0.3000000</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="co">#&gt; 2    4  5 0.3162278</span></span></code></pre></div>
+<p>In this example, only the pairs <code>(1, 2)</code> and
+<code>(4, 5)</code> survive. Vertices <code>3</code> and <code>6</code>
+each point toward their nearest local anchor, but that preference is not
+returned in the other direction, so those edges disappear in the mutual
+graph.</p>
+<p><code>mutual_knn_graph_bigmatrix()</code> is equivalent to calling
+<code>knn_graph_bigmatrix(..., symmetrize = &quot;mutual&quot;)</code>:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">identical</span>(</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="fu">clean_graph</span>(mutual_knn),</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>  <span class="fu">clean_graph</span>(<span class="fu">knn_graph_bigmatrix</span>(reference, <span class="at">k =</span> <span class="dv">1</span>, <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span>, <span class="at">symmetrize =</span> <span class="st">&quot;mutual&quot;</span>))</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>)</span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+</div>
+<div id="shared-nearest-neighbour-graphs-with-snn_graph_bigmatrix" class="section level1">
+<h1>Shared-nearest-neighbour graphs with
+<code>snn_graph_bigmatrix()</code></h1>
+<p>Shared-nearest-neighbour graphs connect pairs of rows that have
+overlapping exact neighbour sets. Instead of storing distances, they
+store a similarity-like weight derived from neighbourhood overlap.</p>
+<p><code>bigKNN</code> currently supports two weight definitions:</p>
+<ul>
+<li><code>weight = &quot;count&quot;</code>: the number of shared neighbours</li>
+<li><code>weight = &quot;jaccard&quot;</code>: shared neighbours divided by the
+union size</li>
+</ul>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>snn_count <span class="ot">&lt;-</span> <span class="fu">snn_graph_bigmatrix</span>(</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>  reference,</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>  <span class="at">k =</span> <span class="dv">2</span>,</span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>  <span class="at">weight =</span> <span class="st">&quot;count&quot;</span>,</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>  <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>)</span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a>snn_jaccard <span class="ot">&lt;-</span> <span class="fu">snn_graph_bigmatrix</span>(</span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a>  reference,</span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a>  <span class="at">k =</span> <span class="dv">2</span>,</span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a>  <span class="at">weight =</span> <span class="st">&quot;jaccard&quot;</span>,</span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a>  <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span></span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a>)</span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a></span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a><span class="fu">merge</span>(</span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a>  <span class="fu">clean_graph</span>(snn_count),</span>
+<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a>  <span class="fu">clean_graph</span>(snn_jaccard),</span>
+<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a>  <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;from&quot;</span>, <span class="st">&quot;to&quot;</span>),</span>
+<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a>  <span class="at">suffixes =</span> <span class="fu">c</span>(<span class="st">&quot;_count&quot;</span>, <span class="st">&quot;_jaccard&quot;</span>)</span>
+<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a>)</span>
+<span id="cb5-21"><a href="#cb5-21" tabindex="-1"></a><span class="co">#&gt;   from to weight_count weight_jaccard</span></span>
+<span id="cb5-22"><a href="#cb5-22" tabindex="-1"></a><span class="co">#&gt; 1    1  2            1      0.3333333</span></span>
+<span id="cb5-23"><a href="#cb5-23" tabindex="-1"></a><span class="co">#&gt; 2    1  3            1      0.3333333</span></span>
+<span id="cb5-24"><a href="#cb5-24" tabindex="-1"></a><span class="co">#&gt; 3    2  3            1      0.3333333</span></span>
+<span id="cb5-25"><a href="#cb5-25" tabindex="-1"></a><span class="co">#&gt; 4    4  5            1      0.3333333</span></span>
+<span id="cb5-26"><a href="#cb5-26" tabindex="-1"></a><span class="co">#&gt; 5    4  6            1      0.3333333</span></span>
+<span id="cb5-27"><a href="#cb5-27" tabindex="-1"></a><span class="co">#&gt; 6    5  6            1      0.3333333</span></span></code></pre></div>
+<p>The edge set is the same for both weight choices in this example, but
+the weights differ:</p>
+<ul>
+<li><code>count</code> emphasizes absolute overlap</li>
+<li><code>jaccard</code> normalizes overlap by neighbourhood size</li>
+</ul>
+<p>That normalization can be helpful when you want weights that are
+easier to compare across regions of the graph with different
+neighbour-set structure.</p>
+</div>
+<div id="radius-graphs-with-radius_graph_bigmatrix" class="section level1">
+<h1>Radius graphs with <code>radius_graph_bigmatrix()</code></h1>
+<p>Radius graphs use a fixed distance threshold instead of a fixed
+<code>k</code>. That means the number of neighbours can vary from row to
+row.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>radius_directed <span class="ot">&lt;-</span> <span class="fu">radius_graph_bigmatrix</span>(</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>  reference,</span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>  <span class="at">radius =</span> <span class="fl">1.1</span>,</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>  <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span>,</span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>  <span class="at">symmetrize =</span> <span class="st">&quot;none&quot;</span></span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>)</span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a>radius_union <span class="ot">&lt;-</span> <span class="fu">radius_graph_bigmatrix</span>(</span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a>  reference,</span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a>  <span class="at">radius =</span> <span class="fl">1.1</span>,</span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a>  <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span>,</span>
+<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a>  <span class="at">symmetrize =</span> <span class="st">&quot;union&quot;</span></span>
+<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a>)</span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a></span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a><span class="fu">clean_graph</span>(radius_directed)</span>
+<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a><span class="co">#&gt;   from to  distance</span></span>
+<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a><span class="co">#&gt; 1    1  2 0.3000000</span></span>
+<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a><span class="co">#&gt; 2    2  1 0.3000000</span></span>
+<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a><span class="co">#&gt; 3    2  3 0.9000000</span></span>
+<span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a><span class="co">#&gt; 4    3  2 0.9000000</span></span>
+<span id="cb6-21"><a href="#cb6-21" tabindex="-1"></a><span class="co">#&gt; 5    4  5 0.3162278</span></span>
+<span id="cb6-22"><a href="#cb6-22" tabindex="-1"></a><span class="co">#&gt; 6    5  4 0.3162278</span></span>
+<span id="cb6-23"><a href="#cb6-23" tabindex="-1"></a><span class="co">#&gt; 7    5  6 0.9055385</span></span>
+<span id="cb6-24"><a href="#cb6-24" tabindex="-1"></a><span class="co">#&gt; 8    6  5 0.9055385</span></span>
+<span id="cb6-25"><a href="#cb6-25" tabindex="-1"></a><span class="fu">clean_graph</span>(radius_union)</span>
+<span id="cb6-26"><a href="#cb6-26" tabindex="-1"></a><span class="co">#&gt;   from to  distance</span></span>
+<span id="cb6-27"><a href="#cb6-27" tabindex="-1"></a><span class="co">#&gt; 1    1  2 0.3000000</span></span>
+<span id="cb6-28"><a href="#cb6-28" tabindex="-1"></a><span class="co">#&gt; 2    2  3 0.9000000</span></span>
+<span id="cb6-29"><a href="#cb6-29" tabindex="-1"></a><span class="co">#&gt; 3    4  5 0.3162278</span></span>
+<span id="cb6-30"><a href="#cb6-30" tabindex="-1"></a><span class="co">#&gt; 4    5  6 0.9055385</span></span></code></pre></div>
+<p>Compared with fixed-<code>k</code> graphs:</p>
+<ul>
+<li>radius graphs encode a distance scale directly</li>
+<li>dense regions can produce more edges than sparse regions</li>
+<li>isolated rows may have very few or no neighbours at the chosen
+radius</li>
+</ul>
+<p>In this self-search setting with a symmetric metric,
+<code>symmetrize = &quot;union&quot;</code> and <code>symmetrize = &quot;mutual&quot;</code>
+coincide because any radius edge that appears in one direction also
+appears in the other:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="fu">identical</span>(</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  <span class="fu">clean_graph</span>(<span class="fu">radius_graph_bigmatrix</span>(reference, <span class="at">radius =</span> <span class="fl">1.1</span>, <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span>, <span class="at">symmetrize =</span> <span class="st">&quot;union&quot;</span>)),</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  <span class="fu">clean_graph</span>(<span class="fu">radius_graph_bigmatrix</span>(reference, <span class="at">radius =</span> <span class="fl">1.1</span>, <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span>, <span class="at">symmetrize =</span> <span class="st">&quot;mutual&quot;</span>))</span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>)</span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+</div>
+<div id="symmetrization-options-and-edge-semantics" class="section level1">
+<h1>Symmetrization options and edge semantics</h1>
+<p>For <code>k</code>-NN and radius graph builders,
+<code>symmetrize</code> controls how directed edges are collapsed:</p>
+<ul>
+<li><code>&quot;none&quot;</code> keeps directed edges as-is</li>
+<li><code>&quot;union&quot;</code> keeps a pair if either direction appears</li>
+<li><code>&quot;mutual&quot;</code> keeps a pair only when both directions
+appear</li>
+</ul>
+<p>The difference is easiest to see on <code>k = 1</code>:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>graph_none <span class="ot">&lt;-</span> <span class="fu">knn_graph_bigmatrix</span>(reference, <span class="at">k =</span> <span class="dv">1</span>, <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span>, <span class="at">symmetrize =</span> <span class="st">&quot;none&quot;</span>)</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>graph_union <span class="ot">&lt;-</span> <span class="fu">knn_graph_bigmatrix</span>(reference, <span class="at">k =</span> <span class="dv">1</span>, <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span>, <span class="at">symmetrize =</span> <span class="st">&quot;union&quot;</span>)</span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>graph_mutual <span class="ot">&lt;-</span> <span class="fu">knn_graph_bigmatrix</span>(reference, <span class="at">k =</span> <span class="dv">1</span>, <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span>, <span class="at">symmetrize =</span> <span class="st">&quot;mutual&quot;</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a><span class="fu">data.frame</span>(</span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a>  <span class="at">symmetrize =</span> <span class="fu">c</span>(<span class="st">&quot;none&quot;</span>, <span class="st">&quot;union&quot;</span>, <span class="st">&quot;mutual&quot;</span>),</span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a>  <span class="at">n_edges =</span> <span class="fu">c</span>(<span class="fu">nrow</span>(<span class="fu">clean_graph</span>(graph_none)), <span class="fu">nrow</span>(<span class="fu">clean_graph</span>(graph_union)), <span class="fu">nrow</span>(<span class="fu">clean_graph</span>(graph_mutual))),</span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a>  <span class="at">row.names =</span> <span class="cn">NULL</span></span>
+<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a>)</span>
+<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a><span class="co">#&gt;   symmetrize n_edges</span></span>
+<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a><span class="co">#&gt; 1       none       6</span></span>
+<span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a><span class="co">#&gt; 2      union       4</span></span>
+<span id="cb8-13"><a href="#cb8-13" tabindex="-1"></a><span class="co">#&gt; 3     mutual       2</span></span></code></pre></div>
+<p>When distances are stored, <code>bigKNN</code> keeps the minimum
+directed distance for the collapsed undirected pair. When unit weights
+are stored instead (<code>include_distance = FALSE</code>), the retained
+value is the maximum weight, which remains <code>1</code> for unweighted
+graphs.</p>
+</div>
+<div id="converting-outputs-with-as_edge_list-as_triplet-and-as_sparse_matrix" class="section level1">
+<h1>Converting outputs with <code>as_edge_list()</code>,
+<code>as_triplet()</code>, and <code>as_sparse_matrix()</code></h1>
+<p>Different downstream tasks prefer different graph formats:</p>
+<ul>
+<li>edge lists are easiest to inspect and export</li>
+<li>triplet form is a compact sparse representation in R lists</li>
+<li>sparse matrices are convenient for linear algebra and
+adjacency-style operations</li>
+</ul>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>triplet_graph <span class="ot">&lt;-</span> <span class="fu">as_triplet</span>(graph_mutual)</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>sparse_graph <span class="ot">&lt;-</span> <span class="fu">as_sparse_matrix</span>(</span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>  <span class="fu">knn_graph_bigmatrix</span>(</span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>    reference,</span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>    <span class="at">k =</span> <span class="dv">1</span>,</span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a>    <span class="at">format =</span> <span class="st">&quot;edge_list&quot;</span>,</span>
+<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a>    <span class="at">symmetrize =</span> <span class="st">&quot;union&quot;</span>,</span>
+<span id="cb9-8"><a href="#cb9-8" tabindex="-1"></a>    <span class="at">include_distance =</span> <span class="cn">FALSE</span></span>
+<span id="cb9-9"><a href="#cb9-9" tabindex="-1"></a>  )</span>
+<span id="cb9-10"><a href="#cb9-10" tabindex="-1"></a>)</span>
+<span id="cb9-11"><a href="#cb9-11" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" tabindex="-1"></a>triplet_graph</span>
+<span id="cb9-13"><a href="#cb9-13" tabindex="-1"></a><span class="co">#&gt; $i</span></span>
+<span id="cb9-14"><a href="#cb9-14" tabindex="-1"></a><span class="co">#&gt; [1] 1 4</span></span>
+<span id="cb9-15"><a href="#cb9-15" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb9-16"><a href="#cb9-16" tabindex="-1"></a><span class="co">#&gt; $j</span></span>
+<span id="cb9-17"><a href="#cb9-17" tabindex="-1"></a><span class="co">#&gt; [1] 2 5</span></span>
+<span id="cb9-18"><a href="#cb9-18" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb9-19"><a href="#cb9-19" tabindex="-1"></a><span class="co">#&gt; $x</span></span>
+<span id="cb9-20"><a href="#cb9-20" tabindex="-1"></a><span class="co">#&gt; [1] 0.3000000 0.3162278</span></span>
+<span id="cb9-21"><a href="#cb9-21" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb9-22"><a href="#cb9-22" tabindex="-1"></a><span class="co">#&gt; $Dim</span></span>
+<span id="cb9-23"><a href="#cb9-23" tabindex="-1"></a><span class="co">#&gt; [1] 6 6</span></span>
+<span id="cb9-24"><a href="#cb9-24" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb9-25"><a href="#cb9-25" tabindex="-1"></a><span class="co">#&gt; attr(,&quot;class&quot;)</span></span>
+<span id="cb9-26"><a href="#cb9-26" tabindex="-1"></a><span class="co">#&gt; [1] &quot;bigknn_graph_triplet&quot; &quot;bigknn_graph&quot;        </span></span>
+<span id="cb9-27"><a href="#cb9-27" tabindex="-1"></a><span class="co">#&gt; attr(,&quot;value_name&quot;)</span></span>
+<span id="cb9-28"><a href="#cb9-28" tabindex="-1"></a><span class="co">#&gt; [1] &quot;distance&quot;</span></span>
+<span id="cb9-29"><a href="#cb9-29" tabindex="-1"></a><span class="co">#&gt; attr(,&quot;symmetric&quot;)</span></span>
+<span id="cb9-30"><a href="#cb9-30" tabindex="-1"></a><span class="co">#&gt; [1] TRUE</span></span>
+<span id="cb9-31"><a href="#cb9-31" tabindex="-1"></a><span class="fu">class</span>(sparse_graph)</span>
+<span id="cb9-32"><a href="#cb9-32" tabindex="-1"></a><span class="co">#&gt; [1] &quot;dgCMatrix&quot;</span></span>
+<span id="cb9-33"><a href="#cb9-33" tabindex="-1"></a><span class="co">#&gt; attr(,&quot;package&quot;)</span></span>
+<span id="cb9-34"><a href="#cb9-34" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Matrix&quot;</span></span>
+<span id="cb9-35"><a href="#cb9-35" tabindex="-1"></a>Matrix<span class="sc">::</span><span class="fu">summary</span>(sparse_graph)</span>
+<span id="cb9-36"><a href="#cb9-36" tabindex="-1"></a><span class="co">#&gt; 6 x 6 sparse Matrix of class &quot;dgCMatrix&quot;, with 8 entries</span></span>
+<span id="cb9-37"><a href="#cb9-37" tabindex="-1"></a><span class="co">#&gt;   i j x</span></span>
+<span id="cb9-38"><a href="#cb9-38" tabindex="-1"></a><span class="co">#&gt; 1 2 1 1</span></span>
+<span id="cb9-39"><a href="#cb9-39" tabindex="-1"></a><span class="co">#&gt; 2 1 2 1</span></span>
+<span id="cb9-40"><a href="#cb9-40" tabindex="-1"></a><span class="co">#&gt; 3 3 2 1</span></span>
+<span id="cb9-41"><a href="#cb9-41" tabindex="-1"></a><span class="co">#&gt; 4 2 3 1</span></span>
+<span id="cb9-42"><a href="#cb9-42" tabindex="-1"></a><span class="co">#&gt; 5 5 4 1</span></span>
+<span id="cb9-43"><a href="#cb9-43" tabindex="-1"></a><span class="co">#&gt; 6 4 5 1</span></span>
+<span id="cb9-44"><a href="#cb9-44" tabindex="-1"></a><span class="co">#&gt; 7 6 5 1</span></span>
+<span id="cb9-45"><a href="#cb9-45" tabindex="-1"></a><span class="co">#&gt; 8 5 6 1</span></span></code></pre></div>
+<p>One subtle but important point: symmetric edge lists and triplets
+store each undirected pair once, while the sparse matrix representation
+stores both matrix entries <code>(i, j)</code> and <code>(j, i)</code>.
+That is why the sparse summary above shows twice as many non-zero
+entries as the symmetrized edge list.</p>
+<p>You can round-trip back to an edge list when needed:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">clean_graph</span>(<span class="fu">as_edge_list</span>(sparse_graph))</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="co">#&gt;   from to weight</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="co">#&gt; 2    1  2      1</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="co">#&gt; 1    2  1      1</span></span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="co">#&gt; 4    2  3      1</span></span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="co">#&gt; 3    3  2      1</span></span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a><span class="co">#&gt; 6    4  5      1</span></span>
+<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a><span class="co">#&gt; 5    5  4      1</span></span>
+<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a><span class="co">#&gt; 8    5  6      1</span></span>
+<span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a><span class="co">#&gt; 7    6  5      1</span></span></code></pre></div>
+</div>
+<div id="using-graph-outputs-downstream" class="section level1">
+<h1>Using graph outputs downstream</h1>
+<p>Once a graph is in sparse-matrix form, ordinary matrix operations
+become useful immediately. For an unweighted symmetric adjacency, row
+sums give vertex degrees:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a>degree <span class="ot">&lt;-</span> Matrix<span class="sc">::</span><span class="fu">rowSums</span>(sparse_graph)</span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a><span class="fu">data.frame</span>(</span>
+<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a>  <span class="at">vertex =</span> reference_points<span class="sc">$</span>id,</span>
+<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a>  <span class="at">degree =</span> <span class="fu">as.numeric</span>(degree),</span>
+<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a>  <span class="at">row.names =</span> <span class="cn">NULL</span></span>
+<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a>)</span>
+<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a><span class="co">#&gt;   vertex degree</span></span>
+<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a><span class="co">#&gt; 1     p1      1</span></span>
+<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a><span class="co">#&gt; 2     p2      2</span></span>
+<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a><span class="co">#&gt; 3     p3      1</span></span>
+<span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a><span class="co">#&gt; 4     p4      1</span></span>
+<span id="cb11-13"><a href="#cb11-13" tabindex="-1"></a><span class="co">#&gt; 5     p5      2</span></span>
+<span id="cb11-14"><a href="#cb11-14" tabindex="-1"></a><span class="co">#&gt; 6     p6      1</span></span></code></pre></div>
+<p>The same graph could also be handed off to a separate graph package
+after conversion:</p>
+<ul>
+<li>use <code>as_edge_list()</code> for packages that ingest edge
+tables</li>
+<li>use <code>as_sparse_matrix()</code> for adjacency-based
+workflows</li>
+<li>use <code>as_triplet()</code> when you want a lightweight sparse
+representation without constructing a matrix object yet</li>
+</ul>
+<p>That keeps <code>bigKNN</code> focused on exact search and exact
+graph construction, without forcing a particular downstream graph
+ecosystem on the user.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
